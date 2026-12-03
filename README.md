@@ -46,7 +46,7 @@ Delays exceeding 300 minutes	951
 Potential duplicates	479
 
 Dashboard
-
+![TTC Data Quality Dashboard](screenshots/dashboard.png)
 The dashboard displays the total number of records, clean and rejected records, data quality pass rate, daily average delays, anomaly markers and a sample of rejected records.
 
 How to run
