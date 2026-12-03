@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TTC Bus Delay - Data Quality Dashboard</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.24.7/babel.min.js"></script>
+
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    margin: 30px;
+    background: #f4f6f8;
+    color: #222;
+  }
+
+  .cards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-bottom: 20px;
+  }
+
+  .card {
+    background: white;
+    padding: 15px 20px;
+    border-radius: 8px;
+    flex: 1;
+    min-width: 130px;
+  }
+
+  .card h2 {
+    margin: 0;
+    font-size: 28px;
+  }
+
+  .card p {
+    margin: 4px 0 0;
+    color: #666;
+  }
+
+  .box {
+    background: white;
+    padding: 15px 20px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+
+  td, th {
+    text-align: left;
+    padding: 8px;
+    border-bottom: 1px solid #eee;
+  }
+
+  .subtitle {
+    color: #666;
+    margin-bottom: 25px;
+  }
+
+  footer {
+    color: #666;
+    font-size: 13px;
+    margin-top: 20px;
+  }
+
+  footer a {
+    color: #1F4E78;
+  }
+</style>
+</head>
+
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+function App() {
+  const [summary, setSummary] = useState([]);
+  const [checks, setChecks] = useState([]);
+  const [daily, setDaily] = useState([]);
+  const [rejected, setRejected] = useState([]);
+
+  useEffect(() => {
+    fetch("/api/summary").then(r => r.json()).then(setSummary);
+    fetch("/api/checks").then(r => r.json()).then(setChecks);
+    fetch("/api/daily").then(r => r.json()).then(setDaily);
+    fetch("/api/rejected").then(r => r.json()).then(setRejected);
+  }, []);
+
+  const total = summary.find(s => s.metric === "total_rows")?.value || 0;
+  const clean = summary.find(s => s.metric === "clean_rows")?.value || 0;
+  const passRate = total ? ((clean / total) * 100).toFixed(2) : "0.00";
+
+  const labels = {
+    total_rows: "Total records",
+    clean_rows: "Clean records",
+    rejected_rows: "Rejected records",
+    anomaly_days: "Anomalous days"
+  };
+
+  const reasonLabel = reason =>
+    reason === "outlier delay"
+      ? "Delay exceeds 300 minutes"
+      : reason;
+
+  const W = 800, H = 240;
+  const left = 55, right = 35, top = 15, bottom = 40;
+
+  const max = Math.max(
+    5,
+    Math.ceil(Math.max(...daily.map(d => d.avg_delay), 1) / 5) * 5
+  );
+
+  const x = i =>
+    left + (i / Math.max(daily.length - 1, 1)) * (W - left - right);
+
+  const y = v =>
+    H - bottom - (v / max) * (H - top - bottom);
+
+  const points = daily.map((d, i) =>
+    x(i) + "," + y(d.avg_delay)
+  ).join(" ");
+
+  const ticks = [0, max / 4, max / 2, max * 3 / 4, max];
+
+  return (
+    <div>
+      <h1>TTC Bus Delay - Data Quality Dashboard</h1>
+
+      <p className="subtitle">
+        Data validation and anomaly detection using real TTC bus delay records.
+      </p>
+
+      <div className="cards">
+        {summary.map(s => (
+          <div className="card" key={s.metric}>
+            <h2>{Number(s.value).toLocaleString()}</h2>
+            <p>{labels[s.metric] || s.metric}</p>
+          </div>
+        ))}
+
+        <div className="card">
+          <h2>{passRate}%</h2>
+          <p>Data quality pass rate</p>
+        </div>
+      </div>
+
+      <div className="box">
+        <h3>Daily average delay (red = anomaly)</h3>
+
+        <svg viewBox={"0 0 " + W + " " + H} width="100%">
+
+          {ticks.map(t => (
+            <g key={t}>
+              <line
+                x1={left}
+                y1={y(t)}
+                x2={W - right}
+                y2={y(t)}
+                stroke="#ddd"
+              />
+
+              <text
+                x={left - 8}
+                y={y(t) + 4}
+                textAnchor="end"
+                fontSize="10"
+                fill="#666"
+              >
+                {Number(t.toFixed(1))}
+              </text>
+            </g>
+          ))}
+
+          <text
+            transform={"translate(12," + H / 2 + ") rotate(-90)"}
+            textAnchor="middle"
+            fontSize="11"
+            fill="#666"
+          >
+            Delay (minutes)
+          </text>
+
+          <polyline
+            points={points}
+            fill="none"
+            stroke="#1F4E78"
+            strokeWidth="2"
+          />
+
+          {daily.map((d, i) =>
+            d.anomaly ? (
+              <circle
+                key={i}
+                cx={x(i)}
+                cy={y(d.avg_delay)}
+                r="4"
+                fill="red"
+              >
+                <title>
+                  {d.date}: {d.avg_delay.toFixed(2)} minutes
+                </title>
+              </circle>
+            ) : null
+          )}
+
+          {daily.map((d, i) =>
+            i % Math.max(Math.ceil(daily.length / 6), 1) === 0 ? (
+              <text
+                key={i}
+                x={x(i)}
+                y={H - 22}
+                textAnchor="middle"
+                fontSize="10"
+                fill="#666"
+              >
+                {d.date}
+              </text>
+            ) : null
+          )}
+
+          <text
+            x={W / 2}
+            y={H - 5}
+            textAnchor="middle"
+            fontSize="11"
+            fill="#666"
+          >
+            Date
+          </text>
+
+        </svg>
+      </div>
+
+      <div className="box">
+        <h3>Rows rejected by check</h3>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Check</th>
+              <th>Rows</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {checks.map(c => (
+              <tr key={c.check}>
+                <td>{reasonLabel(c.check)}</td>
+                <td>{Number(c.rows).toLocaleString()}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="box">
+        <h3>Sample of rejected rows</h3>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Route</th>
+              <th>Delay (min)</th>
+              <th>Incident Code</th>
+              <th>Reason</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {rejected.map((r, i) => (
+              <tr key={i}>
+                <td>{r.date || "Missing"}</td>
+                <td>{r.route || "Missing"}</td>
+                <td>{r.delay_min ?? "Missing"}</td>
+                <td>{r.incident || "Missing"}</td>
+                <td>{reasonLabel(r.reason)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <footer>
+        Data source:{" "}
+        <a
+          href="https://open.toronto.ca/dataset/ttc-bus-delay-data/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          City of Toronto Open Data - TTC Bus Delay Data
+        </a>
+
+        <p>
+          Delays exceeding 300 minutes are excluded based on the
+          pipeline's configured threshold and are not necessarily
+          invalid records.
+        </p>
+      </footer>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
