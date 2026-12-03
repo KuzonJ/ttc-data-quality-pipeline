@@ -1,8 +1,8 @@
-Transit Delays Data Quality Pipeline
+# Transit Delays Data Quality Pipeline
 
 I take public transit a lot. My commute to college is pretty long, and I also travel across Toronto for other stuff, so delays are something I deal with all the time. I wanted to work with that kind of data and build something that checks how reliable the data is before it gets analyzed.
 
-What it does
+## What it does
 
 * Reads real TTC bus delay data from a CSV file.
 * Runs data quality checks and separates rejected records with the reason each one was rejected.
@@ -10,7 +10,7 @@ What it does
 * Detects days with unusually high or low average delays using Z-scores.
 * Displays the results on a React dashboard through a Flask API.
 
-About the data
+## About the data
 
 The project uses real TTC bus delay data from the City of Toronto Open Data portal.
 
@@ -18,7 +18,7 @@ I originally used generated data from make_data.py to test the pipeline by intro
 
 Data source: TTC Bus Delay Data – Toronto Open Data
 
-Data quality checks
+## Data quality checks
 
 * Missing route
 * Invalid date
@@ -29,7 +29,7 @@ Data quality checks
 
 The 300-minute cutoff is a threshold I chose for this project, not an official TTC rule. Delays above this threshold are not necessarily incorrect.
 
-Results
+## Results
 
 Metric	Result
 Total records processed	112,771
@@ -45,11 +45,11 @@ Missing route	1,383
 Delays exceeding 300 minutes	951
 Potential duplicates	479
 
-Dashboard
+## Dashboard
 ![TTC Data Quality Dashboard](screenshots/dashboard.png)
 The dashboard displays the total number of records, clean and rejected records, data quality pass rate, daily average delays, anomaly markers and a sample of rejected records.
 
-How to run
+## How to run
 
 Install the required dependencies:
 
@@ -69,7 +69,7 @@ Then open http://127.0.0.1:5000 in your browser.
 
 Do not run make_data.py unless you want to test with generated data, as it will overwrite the real CSV file.
 
-Built with
+## Built with
 
 * Python
 * Pandas
@@ -78,7 +78,7 @@ Built with
 * React
 * HTML and CSS
 
-Notes
+## Notes
 
 I used SQLite to keep the project simple and easy to run without setting up a separate database server.
 
